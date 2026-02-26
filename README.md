@@ -1,16 +1,16 @@
 # base-model-agents
 
-A quick experiment: can we make a **pretrained base model** (not instruction-tuned, not RLHF'd) act as an agent that uses tools?
+I was most inspired by Anthropic's recent [Persona Selection Model](https://www.anthropic.com/research/persona-selection-model) blog — the idea that fine-tuning models basically just highlights one "persona" that's already present in the pretrained model.
 
-Inspired by Anthropic's recent blog post ["Tracing the thoughts of a large language model"](https://www.anthropic.com/research/tracing-thoughts-language-model) and their work on the [Persona Selection Model](https://www.anthropic.com/research/persona-selection-model) — the idea being that all the capabilities are already there from pretraining, and post-training just makes them easier to access. So what if we skip the post-training entirely and just set up the right context?
+I've been thinking about this a lot — mostly for how to get LLMs to have richer, more realistic personas, but it also made me curious: just how far, given the right context harness, could we push pretrained model performance?
+
+So I tried skipping post-training entirely: can a raw base model (Qwen3-30B-A3B-Base, 3B active params) use tools and solve competition math?
 
 ## The idea
 
-Pretrained language models do one thing: text completion. Given some text, they write what comes next. They've never been taught to follow instructions or use tools.
+The idea was to build a "context harness" — a half-finished blog post where the "author" solves problems step-by-step using Python. Then the base model just continues the document. When it writes `<EXECUTE>`, we run the code and paste the output back as `<OUTPUT>`. No fine-tuning, no special tokens, no function calling API — just text completion doing what it does.
 
-But they've *seen* millions of documents during training — tutorials, forum posts, Jupyter notebooks, code with outputs. So if we frame a math problem as a half-finished blog post where the "author" solves problems step-by-step using Python, the model naturally continues by... solving the problem step-by-step using Python.
-
-The "tool use" is just a convention in the prompt: when the model writes `<EXECUTE>code</EXECUTE>`, we actually run the code and paste the output back as `<OUTPUT>result</OUTPUT>`. The model then reads its own output and keeps going. No special tokens, no function calling API, no fine-tuning — just text completion doing what it does.
+Then we feed in where the base model got things wrong, along with the current harness, to GPT-4.1 and ask it to build a better harness each round.
 
 ## What's in this repo
 
@@ -205,8 +205,8 @@ This was a quick weekend experiment, not a rigorous benchmark. Lots of room for 
 - The answer-matching code is rough (LaTeX comparison is hard)
 - A bigger base model would almost certainly do better
 
-The point isn't the specific numbers — it's that a completely raw pretrained model can be made to use tools and solve hard problems just by setting up the right context. No fine-tuning required.
+I guess I'm not in the crowd that believes RL/post-training is *just* highlighting patterns that are already there — I think it adds real novel capabilities. But it does make me wonder: how much is the pretrained model capable of? If we think of it as a sort of general simulator, and post-training is eliciting a single-ish band of that simulation, maybe we're leaving a lot on the table — and maybe with the right context they can be very powerful.
 
-## Acknowledgments
+For softer things like wanting diverse/unique outputs from LLMs there's definitely value here. For harder agentic tasks, maybe not, but it's still interesting.
 
-Inspired by Anthropic's work on the [Persona Selection Model](https://www.anthropic.com/research/persona-selection-model) and the broader idea that pretraining captures far more capability than post-training unlocks.
+Also makes me think about how much our language when interacting with agents affects their outcomes. If you write with bad spelling or grammar, you're forcing the model to simulate a scenario where the "assistant" persona is writing at a much higher level than the user — what subspace of the training data does that occupy? And if you're mean or dismissive, that subspace probably corresponds to real-world interactions where the assistant performs poorly. You need to carefully consider what band of the simulation you're trying to elicit.
