@@ -2,7 +2,7 @@
 
 A quick experiment: can we make a **pretrained base model** (not instruction-tuned, not RLHF'd) act as an agent that uses tools?
 
-Inspired by Anthropic's recent blog post on how base models are [more capable than we think](https://www.anthropic.com/research/the-persona-selection-model) — the idea being that all the capabilities are already there from pretraining, and post-training just makes them easier to access. So what if we skip the post-training entirely and just set up the right context?
+Inspired by Anthropic's recent blog post ["Tracing the thoughts of a large language model"](https://www.anthropic.com/research/tracing-thoughts-language-model) and their work on the [Persona Selection Model](https://www.anthropic.com/research/persona-selection-model) — the idea being that all the capabilities are already there from pretraining, and post-training just makes them easier to access. So what if we skip the post-training entirely and just set up the right context?
 
 ## The idea
 
@@ -47,6 +47,111 @@ uv run python run_math_python.py
 ![Train vs Val accuracy over 20 rounds of harness optimization](results/accuracy_plot.png)
 
 The harness improves for the first ~10 rounds, then GPT-4.1 starts over-iterating and performance degrades. The best strategy would be early stopping based on validation accuracy.
+
+## How the harness evolves
+
+The whole experiment is about GPT-4.1 learning to write better prompts for a base model. Here's what that looks like:
+
+### Round 1 — initial harness (train: 40%, val: 40%)
+
+GPT-4.1's first attempt. Uses sympy, doesn't print results explicitly, examples are clean but don't teach the model careful habits:
+
+```
+Welcome to the Math Challenge Solution Blog! Here, we tackle interesting
+competition math problems step by step, using Python to verify our
+calculations and ensure accuracy.
+
+---
+
+**Example 1**
+
+*Problem:*
+Simplify the expression: $(3x + 4)(x - 2) - (x + 1)(3x - 5)$.
+
+*Solution:*
+We'll let Python handle the algebraic expansion and simplification.
+
+<EXECUTE>
+from sympy import symbols, expand, simplify
+x = symbols('x')
+expr = (3*x + 4)*(x - 2) - (x + 1)*(3*x - 5)
+simplified_expr = simplify(expand(expr))
+simplified_expr
+</EXECUTE>
+<OUTPUT>
+9
+</OUTPUT>
+
+Final answer: $9$ *raises hand*
+
+... (2 more examples) ...
+
+**Today's Problem**
+{problem}
+*Solution:*
+```
+
+### Round 5 — best harness (train: 66.7%, val: 73.3%)
+
+After seeing failures, GPT-4.1 learned to: use `print()` explicitly, break problems into smaller steps, add more diverse examples, and emphasize "never do math in your head":
+
+```
+Welcome to the Competition Math Solutions Blog! Here, every competition
+math problem is solved step by step—and **every calculation or algebraic
+simplification is done in Python, never in our heads.** Each value,
+comparison, or simplification is explicitly computed with `<EXECUTE>`.
+We never guess, estimate, or assume: we always check with code and
+state every result after seeing the output.
+
+---
+
+**Example 1**
+
+*Problem:*
+Evaluate $\left\lceil 3\left(6-\frac{1}{2}\right) \right\rceil$.
+
+*Solution:*
+First, let's compute $6 - \frac{1}{2}$ in Python:
+
+<EXECUTE>
+result1 = 6 - 1/2
+print(result1)
+</EXECUTE>
+<OUTPUT>
+5.5
+</OUTPUT>
+
+Next, multiply by 3:
+
+<EXECUTE>
+result2 = 3 * 5.5
+print(result2)
+</EXECUTE>
+<OUTPUT>
+16.5
+</OUTPUT>
+
+Now, apply the ceiling function:
+
+<EXECUTE>
+from math import ceil
+final_answer = ceil(16.5)
+print(final_answer)
+</EXECUTE>
+<OUTPUT>
+17
+</OUTPUT>
+
+Final answer: $17$ *raises hand*
+
+... (4 more examples, including word problems and sympy usage) ...
+
+**Today's Problem**
+{problem}
+*Solution:*
+```
+
+The key differences: more examples, explicit `print()` everywhere, one computation per EXECUTE block, and a strong preamble about never doing mental math. GPT-4.1 figured this out just from seeing the base model's failures.
 
 ## Example: the model solving a problem
 
@@ -104,4 +209,4 @@ The point isn't the specific numbers — it's that a completely raw pretrained m
 
 ## Acknowledgments
 
-Inspired by Anthropic's work on the [Persona Selection Model](https://www.anthropic.com/research/the-persona-selection-model) and the broader idea that pretraining captures far more capability than post-training unlocks.
+Inspired by Anthropic's work on the [Persona Selection Model](https://www.anthropic.com/research/persona-selection-model) and the broader idea that pretraining captures far more capability than post-training unlocks.
